@@ -1,0 +1,75 @@
+commonLabels:
+  app.kubernetes.io/component: mosip
+
+commonAnnotations: {}
+
+## DB system to prepare. Must match a key under `databases` and a folder under scripts/.
+##
+dbType: postgresql
+
+## Database and application user to create
+##
+dbName: mosip_esignet
+dbUser: esignetuser
+
+## Existing secret with the password for dbUser. It is the secret the esignet chart reads.
+##
+dbUserSecret:
+  name: db-common-secrets
+  key: db-dbuser-password
+
+## Settings for each DB system. Only the entry selected by dbType is used.
+## The image must contain bash and the client tool that the folder's driver.sh calls.
+##
+databases:
+  postgresql:
+    image: docker.io/mosipid/postgresql:14.2.0-debian-10-r70
+    host: postgres-postgresql.postgres
+    port: 5432
+    su:
+      user: postgres
+      secret:
+        name: postgres-postgresql
+        key: postgres-password
+    ## Extra env variables for the driver
+    env:
+      DB_SCHEMA: esignet
+      DB_DEFAULT_DB: postgres
+  mysql:
+    image: docker.io/library/mysql:8.4
+    host: mysql.mysql
+    port: 3306
+    su:
+      user: root
+      secret:
+        name: mysql
+        key: mysql-root-password
+    env: {}
+
+imagePullPolicy: IfNotPresent
+imagePullSecrets: []
+
+## How long to wait for the DB server to accept connections
+##
+waitSeconds: 120
+
+backoffLimit: 1
+activeDeadlineSeconds: 600
+
+## The namespace may have Istio injection enabled. A sidecar would keep the job from finishing.
+##
+podLabels:
+  sidecar.istio.io/inject: "false"
+podAnnotations:
+  sidecar.istio.io/inject: "false"
+
+resources:
+  limits:
+    cpu: 200m
+    memory: 256Mi
+  requests:
+    cpu: 50m
+    memory: 64Mi
+
+nodeSelector: {}
+tolerations: []

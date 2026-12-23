@@ -1,6 +1,10 @@
 #!/bin/bash
 # Installs esignet helm chart
 ## Usage: ./install.sh [kubeconfig]
+## Optional env variables:
+##   DB_COMMAND    run|migrate|upgrade. Lets eSignet manage its own DB. Needs an eSignet 2.1.0 image.
+##   ESIGNET_CHART chart to install (default mosip/esignet), e.g. ../../helm/esignet for the local chart.
+##   HELM_TIMEOUT  helm timeout (default 5m, or 35m with DB_COMMAND).
 
 if [ $# -ge 1 ] ; then
   export KUBECONFIG=$1
@@ -9,6 +13,13 @@ fi
 NS=esignet
 ESIGNET_SERVICE_NAME=esignet
 CHART_VERSION=2.0.0
+ESIGNET_CHART=${ESIGNET_CHART:-mosip/esignet}
+DB_COMMAND=${DB_COMMAND:-}
+case "$DB_COMMAND" in
+  "") HELM_TIMEOUT=${HELM_TIMEOUT:-5m} ;;
+  run|migrate|upgrade) HELM_TIMEOUT=${HELM_TIMEOUT:-35m} ;;
+  *) echo "ERROR: DB_COMMAND must be run, migrate or upgrade, not '$DB_COMMAND'."; exit 1 ;;
+esac
 SOFTHSM_SERVICE_NAME=esignet-softhsm
 SOFTHSM_CM_NAME=${SOFTHSM_CM_NAME:-${SOFTHSM_SERVICE_NAME}-share}
 SOFTHSM_CHART_VERSION=12.0.1
@@ -125,6 +136,9 @@ function installing_esignet() {
   fi
 
   ESIGNET_HELM_ARGS=()
+  if [ -n "$DB_COMMAND" ]; then
+    ESIGNET_HELM_ARGS+=(--set dbMigration.enabled=true --set "dbMigration.command=$DB_COMMAND")
+  fi
   EXTRA_ENV_VARS_CM_YAML=''
   keystore_env_vars=""
   extra_env_vars_additional=""
@@ -257,11 +271,16 @@ function installing_esignet() {
     read -p "Provide KEYMANAGER_PKCS12_FILE_PATH [default: $default_pkcs12_file_path]: " pkcs12_file_path
     pkcs12_file_path=${pkcs12_file_path:-$default_pkcs12_file_path}
 
-    pkcs12_password=$(openssl rand -base64 16 | tr -dc 'A-Za-z0-9' | cut -c1-16)
-    kubectl -n "$NS" create secret generic esignet-keymanager \
-      --from-literal=pkcs12-password="$pkcs12_password" \
-      --dry-run=client -o yaml | kubectl apply -f -
-    echo "Generated KEYMANAGER_PKCS12_PASSWORD and stored it in secret 'esignet-keymanager' (key: pkcs12-password) in namespace '$NS'."
+    # A new password would lock an existing release out of its keystore
+    if kubectl -n "$NS" get secret esignet-keymanager &>/dev/null; then
+      echo "Using the existing KEYMANAGER_PKCS12_PASSWORD from secret 'esignet-keymanager'."
+    else
+      pkcs12_password=$(openssl rand -base64 16 | tr -dc 'A-Za-z0-9' | cut -c1-16)
+      kubectl -n "$NS" create secret generic esignet-keymanager \
+        --from-literal=pkcs12-password="$pkcs12_password" \
+        --dry-run=client -o yaml | kubectl apply -f -
+      echo "Generated KEYMANAGER_PKCS12_PASSWORD and stored it in secret 'esignet-keymanager' (key: pkcs12-password) in namespace '$NS'."
+    fi
 
     keystore_env_vars+="  KEYMANAGER_PKCS12_FILE_PATH: \"$pkcs12_file_path\""$'\n'
     keystore_env_vars+="  KEYMANAGER_PKCS12_ALLOW_INSECURE_SOFTWARE_KEYSTORE: \"true\""$'\n'
@@ -395,14 +414,19 @@ function installing_esignet() {
   plugin_option="--set pluginNameEnv=$plugin_name -f $plugin_env_file"
 
   echo Installing esignet
-  helm -n $NS install $ESIGNET_SERVICE_NAME mosip/esignet --version $CHART_VERSION  \
+  if [ -d "$ESIGNET_CHART" ]; then
+    helm repo add bitnami https://charts.bitnami.com/bitnami
+    helm dependency update "$ESIGNET_CHART"
+  fi
+  # upgrade --install, so that migrate and upgrade also work on an existing release
+  helm -n $NS upgrade --install $ESIGNET_SERVICE_NAME "$ESIGNET_CHART" --version $CHART_VERSION  \
     -f values.yaml \
     $ENABLE_INSECURE \
     "${ESIGNET_HELM_ARGS[@]}" \
     --set metrics.serviceMonitor.enabled=$servicemonitorflag \
     --set-string extraEnvVars.MOSIP_ESIGNET_HOST="$MOSIP_ESIGNET_HOST" \
     --set-string extraEnvVars.MOSIP_ESIGNET_BASE_URL="$MOSIP_ESIGNET_BASE_URL" \
-    $plugin_option --wait
+    $plugin_option --wait --timeout "$HELM_TIMEOUT"
 
   kubectl -n $NS get deploy $ESIGNET_SERVICE_NAME -o name | xargs -n1 -t kubectl -n $NS rollout status
 

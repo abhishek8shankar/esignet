@@ -54,6 +54,27 @@
   ```
   ./initialise-prereq.sh
   ```
+
+#### eSignet 2.1.0 and later
+From 2.1.0 the service creates and upgrades its own tables, so only the database, user and permissions are prepared beforehand. Use this **instead of** the postgres init above: a database that `db-prereq` created is skipped by `postgres-init`, and 2.0.0 would then start without tables.
+* Update [`db-prereq/values.yaml`](db-prereq/values.yaml), then run:
+  ```
+  DB_INIT_MODULE=db-prereq ./initialise-prereq.sh
+  ```
+  The DB user's password is taken from the `db-common-secrets` secret, or generated if there is none.
+* When you install eSignet, choose the DB command and use the chart from this repository:
+  ```
+  DB_COMMAND=run ESIGNET_CHART=../../helm/esignet ./install-esignet.sh
+  ```
+
+| `DB_COMMAND` | Use it for |
+|---|---|
+| `run` | a fresh deployment |
+| `migrate` | a 1.8.0 database, to 2.1.0 |
+| `upgrade` | a 2.0.0 database, to 2.1.0, and later redeployments |
+| not set | eSignet 2.0.0, where the service does not manage its database |
+
+Before `migrate` or `upgrade`, back up the database and run `db-prereq` once against it, so that the DB user owns the existing tables. See the [chart README](../helm/esignet-db-prereq/README.md) for other DB systems.
 ### Install eSignet and the OIDC UI
 ```
 ./install-esignet.sh

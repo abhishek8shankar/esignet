@@ -34,6 +34,15 @@ Refer [Commons](https://docs.mosip.io/1.2.0/modules/commons).
 ./install.sh
 ```
 
+## Database commands (eSignet 2.1.0 and later)
+Set `dbMigration.enabled=true` and `dbMigration.command` to `run`, `migrate` or `upgrade`. It is disabled by default because the 2.0.0 image does not have these commands.
+
+* `migrate` and `upgrade` run in a Helm hook job before any new pod starts.
+  * Exit code 0: the release continues, and the service starts with `run`.
+  * Any other exit code: the job runs `rollback`, and the release fails without changing the running deployment. Read the job's log with `kubectl logs job/<release>-db-<command>`.
+* `run` applies pending scripts and starts the service in one process. If it fails, the pod does not become ready. **There is no automatic rollback for `run`**: its exit code does not tell a failed script from a later crash, such as Redis being down, and pods restart by themselves, so a rollback could undo a healthy database.
+* Set `image.tag` to an image that has the commands. With an older image the job starts the service and runs until `dbMigration.activeDeadlineSeconds`.
+
 ## Uninstall
 ```
 ./delete.sh

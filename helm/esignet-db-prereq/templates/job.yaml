@@ -1,0 +1,90 @@
+{{- $db := include "esignet-db-prereq.database" . | fromYaml }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  ## A job cannot be changed, so each release revision gets its own
+  name: {{ include "common.names.fullname" . | trunc 52 | trimSuffix "-" }}-{{ .Release.Revision }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "common.labels.standard" . | nindent 4 }}
+    {{- if .Values.commonLabels }}
+    {{- include "common.tplvalues.render" ( dict "value" .Values.commonLabels "context" $ ) | nindent 4 }}
+    {{- end }}
+  {{- if .Values.commonAnnotations }}
+  annotations: {{- include "common.tplvalues.render" ( dict "value" .Values.commonAnnotations "context" $ ) | nindent 4 }}
+  {{- end }}
+spec:
+  backoffLimit: {{ .Values.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels: {{- include "common.labels.standard" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.podAnnotations }}
+      annotations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      restartPolicy: Never
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: db-prereq
+          image: {{ required "the selected database needs an image" $db.image | quote }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          command: ["/bin/bash", "/db-prereq/engine/db-prereq.sh"]
+          env:
+            - name: DB_PREREQ_SCRIPTS_DIR
+              value: /db-prereq/scripts
+            - name: DB_WAIT_SECONDS
+              value: {{ .Values.waitSeconds | quote }}
+            - name: DB_TYPE
+              value: {{ .Values.dbType | quote }}
+            - name: DB_HOST
+              value: {{ $db.host | quote }}
+            - name: DB_PORT
+              value: {{ $db.port | int | quote }}
+            - name: DB_NAME
+              value: {{ .Values.dbName | quote }}
+            - name: DB_USER
+              value: {{ .Values.dbUser | quote }}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.dbUserSecret.name }}
+                  key: {{ .Values.dbUserSecret.key }}
+            - name: DB_SU_USER
+              value: {{ $db.su.user | quote }}
+            - name: DB_SU_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $db.su.secret.name }}
+                  key: {{ $db.su.secret.key }}
+            {{- range $key, $val := $db.env }}
+            - name: {{ $key }}
+              value: {{ $val | quote }}
+            {{- end }}
+          {{- with .Values.resources }}
+          resources: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: engine
+              mountPath: /db-prereq/engine
+              readOnly: true
+            - name: scripts
+              mountPath: /db-prereq/scripts/{{ .Values.dbType }}
+              readOnly: true
+      volumes:
+        - name: engine
+          configMap:
+            name: {{ template "common.names.fullname" . }}-engine
+        - name: scripts
+          configMap:
+            name: {{ template "common.names.fullname" . }}-scripts

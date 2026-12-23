@@ -1,0 +1,20 @@
+apiVersion: v2
+name: esignet-db-prereq
+description: A Helm chart that runs the DB superuser steps eSignet needs before it can manage its own schema
+type: application
+version: 2.1.0
+appVersion: ""
+dependencies:
+  - name: common
+    repository: https://charts.bitnami.com/bitnami
+    tags:
+      - bitnami-common
+    version: 1.x.x
+home: https://mosip.io
+keywords:
+  - mosip
+  - esignet
+  - database
+maintainers:
+  - email: info@mosip.io
+    name: MOSIP

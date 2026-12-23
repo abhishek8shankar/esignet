@@ -2,12 +2,14 @@
 
 # Initializes prerequisite services for Esignet
 ## Usage: ./install.sh [kubeconfig]
+## Set DB_INIT_MODULE=db-prereq for eSignet 2.1.0 and later, where the service creates its own tables.
 
 if [ $# -ge 1 ] ; then
   export KUBECONFIG=$1
 fi
 
 ROOT_DIR=`pwd`
+DB_INIT_MODULE=${DB_INIT_MODULE:-postgres}
 
 function prompt_for_initialisation() {
   local module_name=$1
@@ -27,9 +29,10 @@ function prompt_for_initialisation() {
 }
 
 function initialising_prerequisites() {
-  declare -a modules=("postgres" "keycloak")
+  declare -a modules=("$DB_INIT_MODULE" "keycloak")
   declare -A prompts=(
     ["postgres"]="Do you want to continue executing postgres init?"
+    ["db-prereq"]="Do you want to continue creating the eSignet database and user?"
     ["keycloak"]="Do you want to continue executing keycloak init?"
   )
 

@@ -113,6 +113,25 @@ readinessProbe:
 command: []
 args: []
 
+## DB sub-commands of the esignet executable (Goose), available from eSignet 2.1.0.
+## Leave disabled for images that do not have them: 2.0.0 ignores the argument and just starts.
+##
+dbMigration:
+  enabled: false
+  ## run:     apply pending scripts and start the service (fresh deployment)
+  ## migrate: migrate a 1.8.0 database to 2.1.0
+  ## upgrade: upgrade a 2.0.0 database to 2.1.0, and later every redeployment
+  ##
+  ## migrate and upgrade run once in a job before the new pods are created. If the command fails,
+  ## the job runs rollback, and the release fails without touching the running deployment.
+  ## The service container itself always starts with run.
+  ##
+  command: run
+  binary: /home/mosip/esignet.exe
+  ## Time limit for the job. Keep the helm --timeout above it.
+  ##
+  activeDeadlineSeconds: 1800
+
 ## Deployment pod host aliases
 ## https://kubernetes.io/docs/concepts/services-networking/add-entries-to-pod-etc-hosts-with-host-aliases/
 ##

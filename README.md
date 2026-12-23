@@ -12,7 +12,7 @@ Open ID Connect based identity provider for large-scale authentication, from [MO
 | [`postman-collection/`](postman-collection/README.md) | Postman collection + environment for manual/scripted checks against `esignet-service`. |
 | [`docker-compose/`](docker-compose/docker-compose.yaml) | Local Postgres + Redis for `esignet-service` development. |
 | [`deploy/`](deploy/README.md) | Kubernetes deployment guide and scripts. |
-| `helm/` | Helm charts (`esignet`, `oidc-ui`). |
+| `helm/` | Helm charts (`esignet`, [`esignet-db-prereq`](helm/esignet-db-prereq/README.md), `oidc-ui`). |
 | [`db_scripts/`](db_scripts/README.md) | SQL scripts to create the database and tables. |
 | [`db_upgrade_script/`](db_upgrade_script/README.md) | SQL migration (upgrade/rollback) scripts, named by version. |
 | [`partner-onboarder/`](partner-onboarder/README.md) | Exchanges certificates for the eSignet MISP partner. |

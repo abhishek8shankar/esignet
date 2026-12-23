@@ -1,0 +1,25 @@
+## Values for the esignet-db-prereq chart. See helm/esignet-db-prereq/values.yaml for all of them.
+## If you change the host, port, dbName or dbUser, make the same change in the postgres-config
+## configmap (deploy/postgres/postgres-config.yaml), which the eSignet service reads.
+
+dbType: postgresql             # postgresql or mysql
+dbName: mosip_esignet          # customize e.g. mosip_esignet02
+dbUser: esignetuser            # customize e.g. esignetuser02
+
+databases:
+  postgresql:
+    host: postgres-postgresql.postgres
+    port: 5432
+    su:
+      user: postgres
+      secret:
+        name: postgres-postgresql
+        key: postgres-password
+#  mysql:
+#    host: mysql.mysql
+#    port: 3306
+#    su:
+#      user: root
+#      secret:
+#        name: mysql
+#        key: mysql-root-password
